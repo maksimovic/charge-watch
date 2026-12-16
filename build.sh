@@ -1,0 +1,107 @@
+#!/bin/bash
+set -euo pipefail
+
+APP_NAME="Charge Watch"
+EXECUTABLE="ChargeWatch"
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+APP="$ROOT/build/$APP_NAME.app"
+DIST="$ROOT/dist"
+
+usage() {
+    cat <<EOF
+Usage: ./build.sh [--install] [--package] [--sign "Developer ID Application: …"] [--notarize <keychain-profile>]
+
+  (no options)   Build build/$APP_NAME.app for Apple silicon and Intel, signed for this Mac only.
+  --install      Copy the app to ~/Applications and start it.
+  --package      Also create a .zip and a .dmg in dist/.
+  --sign ID      Sign with a Developer ID certificate instead of signing for this Mac only.
+  --notarize P   Notarize the app and the .dmg with the notarytool keychain profile P (needs --sign).
+EOF
+}
+
+INSTALL=0
+PACKAGE=0
+SIGN_IDENTITY="-"
+NOTARY_PROFILE=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --install) INSTALL=1 ;;
+        --package) PACKAGE=1 ;;
+        --sign) SIGN_IDENTITY="${2:?--sign needs an identity}"; shift ;;
+        --notarize) NOTARY_PROFILE="${2:?--notarize needs a keychain profile}"; PACKAGE=1; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
+    esac
+    shift
+done
+
+if [ -n "$NOTARY_PROFILE" ] && [ "$SIGN_IDENTITY" = "-" ]; then
+    echo "--notarize needs --sign with a Developer ID Application certificate" >&2
+    exit 1
+fi
+
+cd "$ROOT"
+BIN_DIR="$ROOT/build/bin"
+mkdir -p "$BIN_DIR"
+for arch in arm64 x86_64; do
+    swift build -c release --arch "$arch"
+    cp "$(swift build -c release --arch "$arch" --show-bin-path)/$EXECUTABLE" "$BIN_DIR/$EXECUTABLE-$arch"
+done
+
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+lipo -create -output "$APP/Contents/MacOS/$EXECUTABLE" "$BIN_DIR/$EXECUTABLE-arm64" "$BIN_DIR/$EXECUTABLE-x86_64"
+cp Resources/Info.plist "$APP/Contents/Info.plist"
+
+if [ "$SIGN_IDENTITY" = "-" ]; then
+    codesign --force --sign - "$APP"
+else
+    codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
+fi
+codesign --verify --strict "$APP"
+echo "Built $APP"
+
+if [ "$PACKAGE" -eq 1 ]; then
+    VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+    ZIP="$DIST/ChargeWatch-$VERSION.zip"
+    DMG="$DIST/ChargeWatch-$VERSION.dmg"
+    mkdir -p "$DIST"
+    rm -f "$ZIP" "$DMG"
+
+    if [ -n "$NOTARY_PROFILE" ]; then
+        ditto -c -k --keepParent "$APP" "$ZIP"
+        xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+        xcrun stapler staple "$APP"
+        rm -f "$ZIP"
+    fi
+    ditto -c -k --keepParent "$APP" "$ZIP"
+
+    STAGE="$(mktemp -d)"
+    cp -R "$APP" "$STAGE/"
+    ln -s /Applications "$STAGE/Applications"
+    hdiutil create -quiet -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+    rm -rf "$STAGE"
+
+    if [ -n "$NOTARY_PROFILE" ]; then
+        codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG"
+        xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
+        xcrun stapler staple "$DMG"
+    fi
+    echo "Packaged $ZIP and $DMG"
+fi
+
+if [ "$INSTALL" -eq 1 ]; then
+    DEST="$HOME/Applications/$APP_NAME.app"
+    if pgrep -x "$EXECUTABLE" >/dev/null; then
+        pkill -x "$EXECUTABLE" || true
+        for _ in $(seq 1 50); do
+            pgrep -x "$EXECUTABLE" >/dev/null || break
+            sleep 0.1
+        done
+    fi
+    rm -rf "$DEST"
+    mkdir -p "$HOME/Applications"
+    cp -R "$APP" "$DEST"
+    open "$DEST"
+    echo "Installed and started $DEST"
+fi
