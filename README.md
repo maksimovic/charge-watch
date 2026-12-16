@@ -58,3 +58,7 @@ xcrun notarytool store-credentials charge-watch    # once
 - macOS notifies the app the moment the power source or the charger details change, so drop-outs are seen as they happen.
 - While plugged in, it also reads the charger and battery figures every 10 seconds, about as often as the battery controller updates them.
 - It uses two undocumented macOS details: the `com.apple.system.powermanagement.poweradapter` notification and the `AppleSmartBattery` registry entry. A future macOS update may change them.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
