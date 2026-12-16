@@ -36,10 +36,12 @@ Tested on a 14" MacBook Pro (M1 Pro). Builds include Intel code, but it hasn't b
 
 Download the `.dmg` from [Releases](https://github.com/maksimovic/charge-watch/releases), open it and drag **Charge Watch** to Applications.
 
-Or with Homebrew:
+Or with Homebrew. The tap has to be trusted once, because it is not one of Homebrew's own:
 
 ```sh
-brew install --cask --no-quarantine maksimovic/tap/charge-watch
+brew tap maksimovic/tap
+brew trust maksimovic/tap
+brew install --cask --no-quarantine charge-watch
 ```
 
 ### Why macOS blocks it on first open
