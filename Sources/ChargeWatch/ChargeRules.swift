@@ -25,7 +25,7 @@ struct ChargeRules {
     static let changeWindow: TimeInterval = 45
     static let unstableMinChanges = 8
     static let unstableMinDuration: TimeInterval = 30
-    static let unstableStillGoing: TimeInterval = 10
+    static let unstableStillGoing: TimeInterval = 15
     static let fallbackDelay: TimeInterval = 20
     static let drainDelay: TimeInterval = 60
     static let drainCurrentMA = -150
@@ -36,12 +36,14 @@ struct ChargeRules {
     static let holdPercent = 79
     static let plugInGrace: TimeInterval = 15
     static let fullPowerWatts = 45
+    static let readingGap: TimeInterval = 180
 
     private struct Connection: Equatable {
         var onAC: Bool
         var family: UInt32?
     }
 
+    private var lastReadingAt: Date?
     private var lastConnection: Connection?
     private(set) var connectionChanges: [Date] = []
     private var acSince: Date?
@@ -52,6 +54,12 @@ struct ChargeRules {
 
     mutating func evaluate(_ s: PowerSnapshot) -> Verdict {
         let now = s.time
+        if let lastReadingAt, now.timeIntervalSince(lastReadingAt) > Self.readingGap {
+            let connection = lastConnection
+            self = ChargeRules()
+            self.lastConnection = connection
+        }
+        lastReadingAt = now
         let connection = Connection(onAC: s.onAC, family: s.adapterFamily)
         let firstReading = lastConnection == nil
         if let lastConnection, lastConnection != connection {

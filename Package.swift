@@ -15,5 +15,10 @@ let package = Package(
                 .linkedFramework("UserNotifications"),
             ]
         ),
+        .testTarget(
+            name: "ChargeWatchTests",
+            dependencies: ["ChargeWatch"],
+            path: "Tests/ChargeWatchTests"
+        ),
     ]
 )
