@@ -11,7 +11,7 @@ usage() {
     cat <<EOF
 Usage: ./build.sh [--install] [--package] [--sign "Developer ID Application: …"] [--notarize <keychain-profile>]
 
-  (no options)   Build build/$APP_NAME.app for Apple silicon and Intel, signed for this Mac only.
+  (no options)   Build build/$APP_NAME.app for Apple silicon and Intel, sandboxed, signed for this Mac only.
   --install      Copy the app to ~/Applications and start it.
   --package      Also create a .zip and a .dmg in dist/.
   --sign ID      Sign with a Developer ID certificate instead of signing for this Mac only.
@@ -41,6 +41,7 @@ if [ -n "$NOTARY_PROFILE" ] && [ "$SIGN_IDENTITY" = "-" ]; then
 fi
 
 cd "$ROOT"
+BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Resources/Info.plist)"
 BIN_DIR="$ROOT/build/bin"
 mkdir -p "$BIN_DIR"
 for arch in arm64 x86_64; do
@@ -52,11 +53,13 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create -output "$APP/Contents/MacOS/$EXECUTABLE" "$BIN_DIR/$EXECUTABLE-arm64" "$BIN_DIR/$EXECUTABLE-x86_64"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp Resources/ChargeWatch.icns "$APP/Contents/Resources/ChargeWatch.icns"
 
+ENTITLEMENTS="$ROOT/Resources/ChargeWatch.entitlements"
 if [ "$SIGN_IDENTITY" = "-" ]; then
-    codesign --force --sign - "$APP"
+    codesign --force --entitlements "$ENTITLEMENTS" --sign - "$APP"
 else
-    codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
+    codesign --force --entitlements "$ENTITLEMENTS" --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
 fi
 codesign --verify --strict "$APP"
 echo "Built $APP"
@@ -90,9 +93,22 @@ if [ "$PACKAGE" -eq 1 ]; then
     echo "Packaged $ZIP and $DMG"
 fi
 
+# Quitting the app while its first notifications prompt is open makes macOS refuse notifications for good.
+notification_prompt_open() {
+    log show --last 1h --style compact \
+        --predicate "process == \"usernoted\" AND eventMessage CONTAINS \"askpermissions\" AND eventMessage CONTAINS \"$BUNDLE_ID\"" 2>/dev/null \
+        | grep -E 'Presenting|Removing displayed' | tail -1 | grep -q Presenting
+}
+
 if [ "$INSTALL" -eq 1 ]; then
     DEST="$HOME/Applications/$APP_NAME.app"
     if pgrep -x "$EXECUTABLE" >/dev/null; then
+        if [ -t 0 ] && notification_prompt_open; then
+            echo "$APP_NAME is showing its notifications prompt. Answer it first, or press Enter to replace the app anyway."
+            while notification_prompt_open; do
+                read -t 5 -r _ && break
+            done
+        fi
         pkill -x "$EXECUTABLE" || true
         for _ in $(seq 1 50); do
             pgrep -x "$EXECUTABLE" >/dev/null || break

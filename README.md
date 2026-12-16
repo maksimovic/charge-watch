@@ -4,13 +4,15 @@ A macOS menu bar app that tells you when your Mac is plugged in but not really c
 
 A damaged USB-C cable can make the charger drop out every few seconds, or fall back to basic USB-C power (5 V, 15 W). macOS still shows the charger as connected, so the battery can stall or even drain while plugged in. Charge Watch catches that and notifies you.
 
+![Charge Watch menu](docs/menu.png)
+
 ## What it shows
 
-The menu bar icon:
+The menu bar bolt:
 
-- **Plug (grey):** on battery
-- **Green bolt:** charging normally, full, or held at macOS's charge limit
-- **Orange bolt:** charging, but slowly or not at all
+- **Grey:** on battery
+- **Green:** charging normally, full, or held at macOS's charge limit
+- **Orange:** charging, but slowly or not at all
 - **Red warning:** a charger problem, with a notification
 
 Red states:
@@ -21,7 +23,7 @@ Red states:
 
 Orange states: plugged in but not charging below 79%, charging at under 15 W below 80%, or the laptop using more than a full-power charger gives. When the battery controller reports that macOS is holding the charge at your charge limit, the icon stays green at any percentage.
 
-The menu lists the charger's name and power, the watts coming in, the laptop's own use, the battery level and current, and recent connection changes. It also has **Start at Login** and **Notifications** toggles.
+The menu lists the charger's name and power, the watts coming in, the laptop's own use, the battery level and current, and recent connection changes. It also has **Start at Login** and **Notifications** toggles. Both are your choice: the app never adds itself to Login Items on its own.
 
 ## Requirements
 
@@ -32,31 +34,51 @@ Tested on a 14" MacBook Pro (M1 Pro). Builds include Intel code, but it hasn't b
 
 ## Install
 
-Download the `.dmg` from Releases, open it and drag **Charge Watch** to Applications.
+Download the `.dmg` from [Releases](https://github.com/maksimovic/charge-watch/releases), open it and drag **Charge Watch** to Applications.
 
-Current builds aren't notarized. On first open macOS blocks the app: go to System Settings → Privacy & Security and click **Open Anyway**.
+Or with Homebrew:
+
+```sh
+brew install --cask --no-quarantine maksimovic/tap/charge-watch
+```
+
+### Why macOS blocks it on first open
+
+The app isn't signed with an Apple Developer ID, which costs $99 a year, more than this app is worth to its author. So macOS refuses to open it the first time. Either:
+
+- open it once, then go to System Settings → Privacy & Security and click **Open Anyway**, or
+- in Terminal: `xattr -d com.apple.quarantine "/Applications/Charge Watch.app"`
+
+What you get instead of a signature:
+
+- The app runs in the macOS App Sandbox. It cannot read your files or use the network; the entitlements grant nothing beyond the sandbox itself.
+- Every release is built by [GitHub Actions](.github/workflows/release.yml) from the tagged source, with SHA-256 sums attached to the release.
+- The whole app is under a thousand lines of Swift. Read it.
 
 ## Build
 
 The Xcode Command Line Tools are enough.
 
 ```sh
-./build.sh              # build/Charge Watch.app, Apple silicon + Intel
-./build.sh --install    # also copy it to ~/Applications and start it
-./build.sh --package    # also create a .zip and a .dmg in dist/
+./build.sh               # build/Charge Watch.app, Apple silicon + Intel
+./build.sh --install     # also copy it to ~/Applications and start it
+./build.sh --package     # also create a .zip and a .dmg in dist/
+swift test               # rules tests
 ```
 
-Signed and notarized release, with an Apple Developer ID certificate:
+With the Command Line Tools alone, `swift test` cannot find the Swift Testing macros; pass their location:
 
 ```sh
-xcrun notarytool store-credentials charge-watch    # once
-./build.sh --sign "Developer ID Application: Your Name (TEAMID)" --notarize charge-watch
+swift test -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
 ```
+
+The script also takes `--sign` and `--notarize` for anyone with a Developer ID certificate; see `./build.sh --help`. The app icon is drawn by `Tools/make-icon.swift`; the committed `Resources/ChargeWatch.icns` is its output.
 
 ## How it works
 
 - macOS notifies the app the moment the power source or the charger details change, so drop-outs are seen as they happen.
 - While plugged in, it also reads the charger and battery figures every 10 seconds, about as often as the battery controller updates them.
+- After sleep, or any gap of more than three minutes between readings, the timers behind the warnings start again, so a stale reading from before sleep can't trigger a warning on wake.
 - It uses two undocumented macOS details: the `com.apple.system.powermanagement.poweradapter` notification and the `AppleSmartBattery` registry entry, including the battery controller's not-charging reason. A future macOS update may change them.
 
 ## License
