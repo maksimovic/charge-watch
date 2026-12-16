@@ -87,9 +87,9 @@ enum PowerReader {
     }
 
     private static func readPowerSources(into snapshot: inout PowerSnapshot) {
-        let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
-        let list = IOPSCopyPowerSourcesList(info).takeRetainedValue() as [CFTypeRef]
-        for source in list {
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() else { return }
+        for source in sources as [CFTypeRef] {
             guard let description = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any],
                   description[kIOPSTypeKey] as? String == kIOPSInternalBatteryType else { continue }
             snapshot.batteryPresent = (description[kIOPSIsPresentKey] as? Bool) ?? true

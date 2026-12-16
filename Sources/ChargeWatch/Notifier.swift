@@ -10,6 +10,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     private let center = UNUserNotificationCenter.current()
     private(set) var permission: Permission = .unknown
+    private(set) var requestError: String?
 
     override init() {
         super.init()
@@ -17,8 +18,11 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func requestPermission(completion: @escaping () -> Void) {
-        center.requestAuthorization(options: [.alert, .sound]) { _, _ in
-            self.refreshPermission(completion: completion)
+        center.requestAuthorization(options: [.alert, .sound]) { _, error in
+            DispatchQueue.main.async {
+                self.requestError = error?.localizedDescription
+                self.refreshPermission(completion: completion)
+            }
         }
     }
 

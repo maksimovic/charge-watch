@@ -5,6 +5,10 @@ import ServiceManagement
 enum ChargeWatchMain {
     @MainActor
     static func main() {
+        guard Bundle.main.bundleIdentifier != nil else {
+            print("Charge Watch must run as an app bundle: ./build.sh --install")
+            exit(1)
+        }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
@@ -16,7 +20,6 @@ enum ChargeWatchMain {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static let notificationsKey = "notificationsEnabled"
-    private static let loginDefaultAppliedKey = "loginItemDefaultApplied"
     private static let acInterval: TimeInterval = 10
     private static let batteryInterval: TimeInterval = 60
     private static let problemResetDelay: TimeInterval = 60
@@ -44,7 +47,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         statusItem.menu = menu
-        applyLoginItemDefault()
         events = PowerEvents { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
@@ -104,11 +106,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func icon(for level: Verdict.Level) -> NSImage? {
         let symbols: [String]
-        let color: NSColor?
+        let color: NSColor
         switch level {
         case .neutral:
-            symbols = ["powerplug", "bolt.slash"]
-            color = nil
+            symbols = ["bolt.fill"]
+            color = .systemGray
         case .ok:
             symbols = ["bolt.fill"]
             color = .systemGreen
@@ -119,14 +121,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             symbols = ["bolt.trianglebadge.exclamationmark.fill", "exclamationmark.triangle.fill"]
             color = .systemRed
         }
-        let base = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
-        let config = color.map { base.applying(NSImage.SymbolConfiguration(paletteColors: [$0])) } ?? base
+        let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
         let image = symbols
             .lazy
             .compactMap { NSImage(systemSymbolName: $0, accessibilityDescription: "Charge Watch") }
             .first?
             .withSymbolConfiguration(config)
-        image?.isTemplate = color == nil
+        image?.isTemplate = false
         return image
     }
 
@@ -245,7 +247,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.target = self
         item.state = notificationsEnabled ? .on : .off
         menu.addItem(item)
-        if notificationsEnabled, notifier.permission == .denied {
+        if notificationsEnabled, let error = notifier.requestError {
+            menu.addItem(infoItem("Notifications unavailable: \(error)"))
+        } else if notificationsEnabled, notifier.permission == .denied {
             let blocked = NSMenuItem(title: "Notifications are blocked in System Settings…", action: #selector(openNotificationSettings), keyEquivalent: "")
             blocked.target = self
             menu.addItem(blocked)
@@ -256,13 +260,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         item.isEnabled = true
         return item
-    }
-
-    private func applyLoginItemDefault() {
-        let defaults = UserDefaults.standard
-        guard !defaults.bool(forKey: Self.loginDefaultAppliedKey) else { return }
-        defaults.set(true, forKey: Self.loginDefaultAppliedKey)
-        setLoginItem(enabled: true)
     }
 
     private func setLoginItem(enabled: Bool) {
