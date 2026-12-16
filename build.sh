@@ -69,12 +69,12 @@ if [ "$PACKAGE" -eq 1 ]; then
     rm -f "$ZIP" "$DMG"
 
     if [ -n "$NOTARY_PROFILE" ]; then
-        ditto -c -k --keepParent "$APP" "$ZIP"
+        ditto -c -k --keepParent --norsrc --noextattr "$APP" "$ZIP"
         xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
         xcrun stapler staple "$APP"
         rm -f "$ZIP"
     fi
-    ditto -c -k --keepParent "$APP" "$ZIP"
+    ditto -c -k --keepParent --norsrc --noextattr "$APP" "$ZIP"
 
     STAGE="$(mktemp -d)"
     cp -R "$APP" "$STAGE/"
