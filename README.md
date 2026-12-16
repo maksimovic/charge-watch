@@ -19,7 +19,7 @@ Red states:
 - **Charger keeps dropping out:** the connection changed 8 or more times in 45 seconds, over at least 30 seconds.
 - **Plugged in but losing charge:** the battery has been draining for a minute with a charger under 45 W.
 
-Orange states: plugged in but not charging below 79%, charging at under 15 W below 80%, or the laptop using more than a full-power charger gives.
+Orange states: plugged in but not charging below 79%, charging at under 15 W below 80%, or the laptop using more than a full-power charger gives. When the battery controller reports that macOS is holding the charge at your charge limit, the icon stays green at any percentage.
 
 The menu lists the charger's name and power, the watts coming in, the laptop's own use, the battery level and current, and recent connection changes. It also has **Start at Login** and **Notifications** toggles.
 
@@ -57,7 +57,7 @@ xcrun notarytool store-credentials charge-watch    # once
 
 - macOS notifies the app the moment the power source or the charger details change, so drop-outs are seen as they happen.
 - While plugged in, it also reads the charger and battery figures every 10 seconds, about as often as the battery controller updates them.
-- It uses two undocumented macOS details: the `com.apple.system.powermanagement.poweradapter` notification and the `AppleSmartBattery` registry entry. A future macOS update may change them.
+- It uses two undocumented macOS details: the `com.apple.system.powermanagement.poweradapter` notification and the `AppleSmartBattery` registry entry, including the battery controller's not-charging reason. A future macOS update may change them.
 
 ## License
 

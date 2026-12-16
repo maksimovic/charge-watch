@@ -69,7 +69,7 @@ struct ChargeRules {
         let percent = s.percent ?? 100
         fallbackSince = since(fallbackSince, s.onAC && s.adapterKind == .usbCBasic, now)
         drainSince = since(drainSince, s.onAC && !s.fullyCharged && (s.batteryCurrentMA ?? 0) < Self.drainCurrentMA, now)
-        notChargingSince = since(notChargingSince, s.onAC && !s.isCharging && !s.fullyCharged && percent < Self.holdPercent, now)
+        notChargingSince = since(notChargingSince, s.onAC && !s.isCharging && !s.fullyCharged && !s.heldByChargeLimit && percent < Self.holdPercent, now)
         slowSince = since(slowSince, s.onAC && s.isCharging && percent < Self.slowBelowPercent && (s.batteryWatts ?? .infinity) < Self.slowWatts, now)
 
         guard s.batteryPresent, s.percent != nil else {
@@ -119,7 +119,7 @@ struct ChargeRules {
             return Verdict(level: .neutral, title: "On battery")
         }
 
-        if let acSince, now.timeIntervalSince(acSince) < Self.plugInGrace, !s.isCharging {
+        if let acSince, now.timeIntervalSince(acSince) < Self.plugInGrace, !s.isCharging, !s.heldByChargeLimit {
             return Verdict(level: .ok, title: "Connecting…")
         }
 
@@ -137,6 +137,9 @@ struct ChargeRules {
 
         if s.fullyCharged {
             return Verdict(level: .ok, title: "Fully charged")
+        }
+        if s.heldByChargeLimit {
+            return Verdict(level: .ok, title: "Charge held at \(percent)% (charge limit)")
         }
         if !s.isCharging {
             return Verdict(level: .ok, title: percent >= Self.holdPercent ? "Charge held at \(percent)%" : "Connected")

@@ -48,8 +48,13 @@ struct PowerSnapshot {
     var systemPowerInMW: Int?
     var systemLoadMW: Int?
     var minutesToFull: Int?
+    var notChargingReason: Int?
+
+    static let chargeLimitHoldFlag = 0x0100_0000
 
     var adapterKind: AdapterKind { AdapterKind(familyCode: adapterFamily) }
+
+    var heldByChargeLimit: Bool { (notChargingReason ?? 0) & Self.chargeLimitHoldFlag != 0 }
 
     var batteryWatts: Double? {
         guard let current = batteryCurrentMA, let voltage = batteryVoltageMV else { return nil }
@@ -111,6 +116,9 @@ enum PowerReader {
         if let telemetry = property("PowerTelemetryData") as? [String: Any] {
             snapshot.systemPowerInMW = int(telemetry["SystemPowerIn"])
             snapshot.systemLoadMW = int(telemetry["SystemLoad"])
+        }
+        if let charger = property("ChargerData") as? [String: Any] {
+            snapshot.notChargingReason = int(charger["NotChargingReason"])
         }
     }
 
