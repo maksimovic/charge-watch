@@ -4,7 +4,10 @@ A macOS menu bar app that tells you when your Mac is plugged in but not really c
 
 A damaged USB-C cable can make the charger drop out every few seconds, or fall back to basic USB-C power (5 V, 15 W). macOS still shows the charger as connected, so the battery can stall or even drain while plugged in. Charge Watch catches that and notifies you.
 
-![Charge Watch menu](docs/menu.png)
+<p>
+  <a href="docs/menu-2.png"><img src="docs/menu-2.png" width="430" alt="Charge Watch menu while charging normally"></a>
+  <a href="docs/menu.png"><img src="docs/menu.png" width="370" alt="Charge Watch menu on battery"></a>
+</p>
 
 ## What it shows
 
