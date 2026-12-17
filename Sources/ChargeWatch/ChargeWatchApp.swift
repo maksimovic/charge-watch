@@ -166,7 +166,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             string: verdict.title,
             attributes: [.font: NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)]
         )
-        headline.image = icon(for: verdict.level)
         menu.addItem(headline)
         if let detail = verdict.detail {
             menu.addItem(infoItem(detail))
