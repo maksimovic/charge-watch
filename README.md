@@ -53,8 +53,11 @@ Either way, macOS blocks the first open; see below.
 
 The app isn't signed with an Apple Developer ID, which costs $99 a year, more than this app is worth to its author. So macOS refuses to open it the first time. Either:
 
-- open it once, then go to System Settings → Privacy & Security and click **Open Anyway**, or
-- in Terminal: `xattr -d com.apple.quarantine "/Applications/Charge Watch.app"`
+- open it once, then go to System Settings → Privacy & Security and click **Open Anyway**:
+
+  <a href="docs/open.png"><img src="docs/open.png" width="480" alt="Privacy & Security settings saying Charge Watch was blocked, with the Open Anyway button"></a>
+
+- or in Terminal: `xattr -d com.apple.quarantine "/Applications/Charge Watch.app"`
 
 What you get instead of a signature:
 
