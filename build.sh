@@ -42,10 +42,13 @@ fi
 
 cd "$ROOT"
 BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Resources/Info.plist)"
+MIN_MACOS="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' Resources/Info.plist)"
+SDK_VERSION="$(xcrun --show-sdk-version)"
 BIN_DIR="$ROOT/build/bin"
 mkdir -p "$BIN_DIR"
 for arch in arm64 x86_64; do
-    swift build -c release --arch "$arch"
+    # With only the Command Line Tools, SwiftPM records the minimum macOS as the SDK version, and macOS then draws menus in the old style.
+    swift build -c release --arch "$arch" -Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_MACOS" -Xlinker "$SDK_VERSION"
     cp "$(swift build -c release --arch "$arch" --show-bin-path)/$EXECUTABLE" "$BIN_DIR/$EXECUTABLE-$arch"
 done
 
