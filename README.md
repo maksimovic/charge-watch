@@ -26,7 +26,7 @@ Red states:
 
 Orange states: plugged in but not charging below 79%, charging at under 15 W below 80%, or the laptop using more than a full-power charger gives. When the battery controller reports that macOS is holding the charge at your charge limit, the icon stays green at any percentage.
 
-The menu lists the charger's name and power, the watts coming in, the laptop's own use, the battery level and current, and recent connection changes. It also has **Start at Login** and **Notifications** toggles. Both are your choice: the app never adds itself to Login Items on its own.
+The menu lists the charger's name and power, the watts coming in, the laptop's own use, the battery level and current, and recent connection changes. It also has **Start at Login** and **Notifications** toggles, and an **Update available** line when a new version is out. Both are your choice: the app never adds itself to Login Items on its own.
 
 ## Requirements
 
@@ -58,9 +58,15 @@ The app isn't signed with an Apple Developer ID, which costs $99 a year, more th
 
 What you get instead of a signature:
 
-- The app runs in the macOS App Sandbox. It cannot read your files or use the network; the entitlements grant nothing beyond the sandbox itself.
+- The app runs in the macOS App Sandbox. It cannot read your files. Its one extra entitlement lets it connect out, which it uses only for the update check below.
 - Every release is built by [GitHub Actions](.github/workflows/release.yml) from the tagged source, with SHA-256 sums attached to the release.
 - The whole app is under a thousand lines of Swift. Read it.
+
+## Updates
+
+Once a day the app asks GitHub for the latest release. When a newer one is out, the menu shows **Update available**, which opens the release page. Nothing is downloaded or installed by the app, and the request carries no data about you or your Mac beyond what any web request does.
+
+With Homebrew, update with `brew upgrade charge-watch`. A new version is a new download, so macOS blocks its first open the same way as the first install.
 
 ## Build
 

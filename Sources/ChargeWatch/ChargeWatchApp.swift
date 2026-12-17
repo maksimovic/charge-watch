@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
     private let notifier = Notifier()
+    private let updates = UpdateChecker()
     private var rules = ChargeRules()
     private var events: PowerEvents?
     private var timer: Timer?
@@ -65,6 +66,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateIcon()
         scheduleTimer()
         rebuildMenuIfOpen()
+        updates.checkIfDue { [weak self] in
+            MainActor.assumeIsolated { self?.rebuildMenuIfOpen() }
+        }
     }
 
     private func scheduleTimer() {
@@ -176,6 +180,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         addNotificationItems()
 
         menu.addItem(.separator())
+        if let release = updates.available {
+            let update = NSMenuItem(title: "Update available: \(release.version)…", action: #selector(openRelease), keyEquivalent: "")
+            update.target = self
+            menu.addItem(update)
+        }
         let quit = NSMenuItem(title: "Quit Charge Watch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.target = NSApp
         menu.addItem(quit)
@@ -293,6 +302,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             notifier.requestPermission { [weak self] in
                 MainActor.assumeIsolated { self?.rebuildMenuIfOpen() }
             }
+        }
+    }
+
+    @objc private func openRelease() {
+        if let release = updates.available {
+            NSWorkspace.shared.open(release.htmlURL)
         }
     }
 
