@@ -18,3 +18,19 @@ jobs:
       - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes dist/*.zip dist/*.dmg dist/SHA256SUMS
         env:
           GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@v6
+        with:
+          repository: maksimovic/homebrew-tap
+          ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
+          path: homebrew-tap
+      - name: Update the Homebrew cask
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          sha=$(shasum -a 256 "dist/ChargeWatch-$version.dmg" | cut -d ' ' -f 1)
+          cd homebrew-tap
+          sed -i '' -e "s/^  version \".*\"/  version \"$version\"/" -e "s/^  sha256 \".*\"/  sha256 \"$sha\"/" Casks/charge-watch.rb
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update charge-watch to $version"
+          git push
