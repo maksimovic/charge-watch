@@ -44,8 +44,10 @@ Or with Homebrew. The tap has to be trusted once, because it is not one of Homeb
 ```sh
 brew tap maksimovic/tap
 brew trust maksimovic/tap
-brew install --cask --no-quarantine charge-watch
+brew install --cask charge-watch
 ```
+
+Either way, macOS blocks the first open; see below.
 
 ### Why macOS blocks it on first open
 
