@@ -139,8 +139,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         refresh()
         rebuildMenu()
+        let shownPermission = notifier.permission
         notifier.refreshPermission { [weak self] in
-            MainActor.assumeIsolated { self?.rebuildMenuIfOpen() }
+            MainActor.assumeIsolated {
+                // Rebuilding while the menu opens makes macOS size it one row too tall.
+                guard let self, self.notifier.permission != shownPermission else { return }
+                self.rebuildMenuIfOpen()
+            }
         }
     }
 
